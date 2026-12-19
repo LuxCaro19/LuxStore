@@ -7,243 +7,858 @@ Productos | LuxStore
 
 {% block content %}
 
-<div class="page-header">
+{{ productos_data|json_script:"productos-catalog-data" }}
 
-    <div>
-        <h1 class="page-title">
-            Productos
-        </h1>
+<div
+    class="products-catalog-page"
+    x-data="productosCatalogManager()"
+    x-init="init()"
+>
 
-        <p class="page-subtitle">
-            Administra los productos disponibles en LuxStore.
-        </p>
-    </div>
+    <form style="display: none;">{% csrf_token %}</form>
 
-    <a
-        href="{% url 'productos:crear' %}"
-        class="btn btn-lux"
-    >
-        <svg class="btn-svg-plus" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-            <line x1="12" y1="5" x2="12" y2="19"></line>
-            <line x1="5" y1="12" x2="19" y2="12"></line>
-        </svg>
-        <span>Nuevo producto</span>
-    </a>
+    <div class="page-header">
 
-</div>
+        <div>
+            <h1 class="page-title">
+                Productos
+            </h1>
 
+            <p class="page-subtitle">
+                Administra el catálogo, categorías y precios de LuxStore (<span x-text="productosFiltrados.length"></span> producto<span x-show="productosFiltrados.length !== 1">s</span>).
+            </p>
+        </div>
 
-<div class="products-search-wrap">
-
-    <div class="products-search-box">
-        <svg class="products-search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-            <circle cx="11" cy="11" r="8"></circle>
-            <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
-        </svg>
-        <input
-            type="search"
-            id="product-search"
-            class="products-search-input"
-            placeholder="Buscar por nombre o código de barras..."
-            autocomplete="off"
-        >
-    </div>
-
-</div>
-
-
-{% if productos %}
-
-    <div
-        class="products-grid"
-        id="products-grid"
-    >
-
-        {% for producto in productos %}
-
+        <div class="header-action-buttons">
             <a
-                href="{% url 'productos:editar' producto.pk %}"
-                class="product-card-link-wrapper"
-                data-product-card
-                data-name="{{ producto.nombre|lower }}"
-                data-code="{{ producto.codigo_barras|default:''|lower }}"
+                href="{% url 'productos:exportar_productos_excel' %}"
+                class="btn btn-lux-excel"
+                title="Descargar catálogo de productos en Excel (.xlsx)"
             >
-
-                <article class="product-card">
-
-                    <div class="product-card-top">
-
-                        <div class="product-card-avatar">
-                            <svg class="product-avatar-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-                                <path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"></path>
-                                <polyline points="3.27 6.96 12 12.01 20.73 6.96"></polyline>
-                                <line x1="12" y1="22.08" x2="12" y2="12"></line>
-                            </svg>
-                        </div>
-
-
-                        <div class="product-card-status">
-
-                            {% if not producto.activo %}
-
-                                <span class="status-badge status-inactive">
-                                    Inactivo
-                                </span>
-
-                            {% elif producto.stock_actual == 0 %}
-
-                                <span class="status-badge status-danger">
-                                    Agotado
-                                </span>
-
-                            {% elif producto.stock_actual <= producto.stock_minimo %}
-
-                                <span class="status-badge status-warning">
-                                    Stock bajo
-                                </span>
-
-                            {% else %}
-
-                                <span class="status-badge status-active">
-                                    Disponible
-                                </span>
-
-                            {% endif %}
-
-                        </div>
-
-                    </div>
-
-
-                    <div class="product-card-body">
-
-                        <h2 class="product-card-name" title="{{ producto.nombre }}">
-                            {{ producto.nombre }}
-                        </h2>
-
-
-                        <div class="product-barcode-chip">
-
-                            {% if producto.codigo_barras %}
-
-                                <svg class="barcode-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                                    <line x1="3" y1="5" x2="3" y2="19"></line>
-                                    <line x1="6" y1="5" x2="6" y2="19"></line>
-                                    <line x1="10" y1="5" x2="10" y2="19"></line>
-                                    <line x1="14" y1="5" x2="14" y2="19"></line>
-                                    <line x1="17" y1="5" x2="17" y2="19"></line>
-                                    <line x1="21" y1="5" x2="21" y2="19"></line>
-                                </svg>
-                                <code>{{ producto.codigo_barras }}</code>
-
-                            {% else %}
-
-                                <span class="no-barcode">Sin código de barras</span>
-
-                            {% endif %}
-
-                        </div>
-
-
-                        <div class="product-card-data">
-
-                            <div class="product-data-box price-box">
-
-                                <span class="data-label">
-                                    Precio
-                                </span>
-
-                                <strong class="data-value price-value">
-                                    {{ producto.precio|peso }}
-                                </strong>
-
-                            </div>
-
-
-                            <div class="product-data-box stock-box {% if producto.stock_actual == 0 %}is-out{% elif producto.stock_actual <= producto.stock_minimo %}is-low{% endif %}">
-
-                                <span class="data-label">
-                                    Stock
-                                </span>
-
-                                <strong class="data-value stock-value">
-                                    {{ producto.stock_actual }}
-                                    <small class="stock-unit">unid.</small>
-                                </strong>
-
-                            </div>
-
-                        </div>
-
-                    </div>
-
-
-                    <div class="product-card-footer">
-
-                        <div class="product-card-action">
-
-                            <span>Ver y editar producto</span>
-
-                            <svg class="action-arrow-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                                <line x1="5" y1="12" x2="19" y2="12"></line>
-                                <polyline points="12 5 19 12 12 19"></polyline>
-                            </svg>
-
-                        </div>
-
-                    </div>
-
-                </article>
-
+                <svg class="excel-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
+                    <polyline points="14 2 14 8 20 8"></polyline>
+                    <line x1="8" y1="13" x2="16" y2="13"></line>
+                    <line x1="8" y1="17" x2="16" y2="17"></line>
+                    <polyline points="10 9 9 9 8 9"></polyline>
+                </svg>
+                <span>Exportar</span>
             </a>
 
-        {% endfor %}
+            <button
+                type="button"
+                class="btn btn-lux-import"
+                @click="abrirImportar()"
+                title="Importar productos masivamente desde Excel, CSV o TSV"
+            >
+                <svg class="import-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                    <polyline points="17 8 12 3 7 8"></polyline>
+                    <line x1="12" y1="3" x2="12" y2="15"></line>
+                </svg>
+                <span>Importar</span>
+            </button>
+
+            <a
+                href="{% url 'productos:crear' %}"
+                class="btn btn-lux"
+            >
+                <svg class="btn-svg-plus" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                    <line x1="12" y1="5" x2="12" y2="19"></line>
+                    <line x1="5" y1="12" x2="19" y2="12"></line>
+                </svg>
+                <span>Nuevo producto</span>
+            </a>
+        </div>
 
     </div>
 
+
+    <!-- BARRA DE BÚSQUEDA, FILTROS Y AGRUPACIÓN -->
+    <div class="inventory-controls-bar catalog-controls-bar">
+
+        <div class="inventory-search-wrap">
+            <svg class="search-icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <circle cx="11" cy="11" r="8"></circle>
+                <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+            </svg>
+            <input
+                type="search"
+                x-model="busqueda"
+                @input.debounce.150ms="pagina = 1; recalcularGrupos()"
+                class="inventory-search-input"
+                placeholder="Buscar nombre, código o categoría..."
+                autocomplete="off"
+            >
+            <button
+                type="button"
+                x-show="busqueda"
+                @click="busqueda = ''; pagina = 1; recalcularGrupos()"
+                class="search-clear-btn"
+                title="Limpiar búsqueda"
+                style="display: none;"
+            >
+                ✕
+            </button>
+        </div>
+
+        <div class="catalog-filter-actions">
+            <div
+                class="lux-cat-dropdown-wrap"
+                x-data="{ abiertoCat: false, buscarCat: '' }"
+                @click.outside="abiertoCat = false"
+                @keydown.escape.window="abiertoCat = false"
+            >
+                <button
+                    type="button"
+                    class="lux-cat-trigger"
+                    :class="{ 'active': abiertoCat }"
+                    @click="abiertoCat = !abiertoCat; if (abiertoCat) $nextTick(() => { if ($refs.catSearchProd) $refs.catSearchProd.focus(); })"
+                >
+                    <span class="lux-cat-trigger-text" x-text="categoriaNombreActual"></span>
+                    <svg class="lux-cat-chevron" :class="{ 'rotated': abiertoCat }" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                        <polyline points="6 9 12 15 18 9"></polyline>
+                    </svg>
+                </button>
+
+                <div class="lux-cat-menu" x-show="abiertoCat" x-transition x-cloak style="display: none;">
+                    <input
+                        type="search"
+                        x-model="buscarCat"
+                        x-ref="catSearchProd"
+                        class="lux-cat-search"
+                        placeholder="Filtrar categoría..."
+                        autocomplete="off"
+                    >
+                    <div class="lux-cat-list">
+                        <button
+                            type="button"
+                            class="lux-cat-item"
+                            :class="{ 'selected': categoriaFiltro === 'todas' }"
+                            @click="seleccionarCategoria('todas', 'Todas las categorías'); abiertoCat = false; buscarCat = ''"
+                        >
+                            <span>Todas las categorías</span>
+                        </button>
+                        <button
+                            type="button"
+                            class="lux-cat-item"
+                            :class="{ 'selected': categoriaFiltro === 'sin' }"
+                            x-show="!buscarCat || 'sin categoría'.includes(buscarCat.toLowerCase())"
+                            @click="seleccionarCategoria('sin', 'Sin categoría'); abiertoCat = false; buscarCat = ''"
+                        >
+                            <span>Sin categoría</span>
+                        </button>
+                        {% for cat in categorias %}
+                            <button
+                                type="button"
+                                class="lux-cat-item"
+                                :class="{ 'selected': categoriaFiltro === '{{ cat.id }}' }"
+                                x-show="!buscarCat || '{{ cat.nombre|lower|escapejs }}'.includes(buscarCat.toLowerCase())"
+                                @click="seleccionarCategoria('{{ cat.id }}', '{{ cat.nombre|escapejs }}'); abiertoCat = false; buscarCat = ''"
+                            >
+                                <span>{{ cat.nombre }}</span>
+                            </button>
+                        {% endfor %}
+                    </div>
+                </div>
+            </div>
+
+            <!-- SELECTOR ESTADO DE STOCK -->
+            <div
+                class="lux-cat-dropdown-wrap"
+                x-data="{ abiertoEst: false }"
+                @click.outside="abiertoEst = false"
+                @keydown.escape.window="abiertoEst = false"
+            >
+                <button
+                    type="button"
+                    class="lux-cat-trigger"
+                    :class="{ 'active': abiertoEst }"
+                    @click="abiertoEst = !abiertoEst"
+                >
+                    <span class="lux-cat-trigger-text" x-text="estadoNombreActual"></span>
+                    <svg class="lux-cat-chevron" :class="{ 'rotated': abiertoEst }" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                        <polyline points="6 9 12 15 18 9"></polyline>
+                    </svg>
+                </button>
+
+                <div class="lux-cat-menu" x-show="abiertoEst" x-transition x-cloak style="display: none;">
+                    <div class="lux-cat-list">
+                        <button type="button" class="lux-cat-item" :class="{ 'selected': estadoFiltro === 'todos' }" @click="seleccionarEstado('todos'); abiertoEst = false">
+                            <span>Todos los estados</span>
+                        </button>
+                        <button type="button" class="lux-cat-item" :class="{ 'selected': estadoFiltro === 'disponible' }" @click="seleccionarEstado('disponible'); abiertoEst = false">
+                            <span>Con stock (Disponibles)</span>
+                        </button>
+                        <button type="button" class="lux-cat-item" :class="{ 'selected': estadoFiltro === 'bajo' }" @click="seleccionarEstado('bajo'); abiertoEst = false">
+                            <span>Por agotarse (Stock bajo)</span>
+                        </button>
+                        <button type="button" class="lux-cat-item" :class="{ 'selected': estadoFiltro === 'agotado' }" @click="seleccionarEstado('agotado'); abiertoEst = false">
+                            <span>Sin stock (Agotados)</span>
+                        </button>
+                        <button type="button" class="lux-cat-item" :class="{ 'selected': estadoFiltro === 'inactivo' }" @click="seleccionarEstado('inactivo'); abiertoEst = false">
+                            <span>Inactivos</span>
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- SELECTOR AGRUPAR POR -->
+            <div
+                class="lux-cat-dropdown-wrap"
+                x-data="{ abiertoGrp: false }"
+                @click.outside="abiertoGrp = false"
+                @keydown.escape.window="abiertoGrp = false"
+            >
+                <button
+                    type="button"
+                    class="lux-cat-trigger"
+                    :class="{ 'active': abiertoGrp }"
+                    @click="abiertoGrp = !abiertoGrp"
+                >
+                    <span class="lux-cat-trigger-text" x-text="agruparNombreActual"></span>
+                    <svg class="lux-cat-chevron" :class="{ 'rotated': abiertoGrp }" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                        <polyline points="6 9 12 15 18 9"></polyline>
+                    </svg>
+                </button>
+
+                <div class="lux-cat-menu" x-show="abiertoGrp" x-transition x-cloak style="display: none;">
+                    <div class="lux-cat-list">
+                        <button type="button" class="lux-cat-item" :class="{ 'selected': agruparPor === 'ninguno' }" @click="agruparPor = 'ninguno'; cambiarAgrupacion(); abiertoGrp = false">
+                            <span>Vista: Sin agrupar</span>
+                        </button>
+                        <button type="button" class="lux-cat-item" :class="{ 'selected': agruparPor === 'categoria' }" @click="agruparPor = 'categoria'; cambiarAgrupacion(); abiertoGrp = false">
+                            <span>Agrupar: Por categoría</span>
+                        </button>
+                        <button type="button" class="lux-cat-item" :class="{ 'selected': agruparPor === 'estado' }" @click="agruparPor = 'estado'; cambiarAgrupacion(); abiertoGrp = false">
+                            <span>Agrupar: Por estado de stock</span>
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+    </div>
+
+
+    <template x-if="productos.length > 0">
+        <div>
+
+            <!-- VISTA PLANA PAGINADA (MÁX 48 TARJETAS EN DOM) -->
+            <template x-if="agruparPor === 'ninguno' && productosFiltrados.length > 0">
+                <div>
+                    <div class="products-grid">
+                        <template x-for="producto in productosPaginados" :key="producto.id">
+                            <a :href="producto.edit_url" class="product-card-link-wrapper">
+                                <article class="product-card">
+                                    <div class="product-card-top">
+                                        <div class="product-card-avatar">
+                                            <svg class="product-avatar-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                                                <path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"></path>
+                                                <polyline points="3.27 6.96 12 12.01 20.73 6.96"></polyline>
+                                                <line x1="12" y1="22.08" x2="12" y2="12"></line>
+                                            </svg>
+                                        </div>
+
+                                        <div class="product-card-status">
+                                            <span
+                                                class="status-badge"
+                                                :class="{
+                                                    'status-inactive': producto.estado === 'inactivo',
+                                                    'status-danger': producto.estado === 'agotado',
+                                                    'status-warning': producto.estado === 'bajo',
+                                                    'status-active': producto.estado === 'disponible'
+                                                }"
+                                                x-text="producto.estado_label"
+                                            ></span>
+                                        </div>
+                                    </div>
+
+                                    <div class="product-card-body">
+                                        <template x-if="producto.categoria_id !== 'sin'">
+                                            <span class="product-category-pill" x-text="producto.categoria_nombre"></span>
+                                        </template>
+
+                                        <h2 class="product-card-name" :title="producto.nombre" x-text="producto.nombre"></h2>
+
+                                        <div class="product-barcode-chip">
+                                            <template x-if="producto.codigo_barras">
+                                                <span style="display: inline-flex; align-items: center; gap: 6px;">
+                                                    <svg class="barcode-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                                        <line x1="3" y1="5" x2="3" y2="19"></line>
+                                                        <line x1="6" y1="5" x2="6" y2="19"></line>
+                                                        <line x1="10" y1="5" x2="10" y2="19"></line>
+                                                        <line x1="14" y1="5" x2="14" y2="19"></line>
+                                                        <line x1="17" y1="5" x2="17" y2="19"></line>
+                                                        <line x1="21" y1="5" x2="21" y2="19"></line>
+                                                    </svg>
+                                                    <code x-text="producto.codigo_barras"></code>
+                                                </span>
+                                            </template>
+                                            <template x-if="!producto.codigo_barras">
+                                                <span class="no-barcode">Sin código de barras</span>
+                                            </template>
+                                        </div>
+
+                                        <div class="product-card-data">
+                                            <div class="product-data-box price-box">
+                                                <span class="data-label">Precio</span>
+                                                <strong class="data-value price-value" x-text="moneda(producto.precio)"></strong>
+                                            </div>
+
+                                            <div
+                                                class="product-data-box stock-box"
+                                                :class="{
+                                                    'is-out': producto.stock_actual === 0,
+                                                    'is-low': producto.stock_actual > 0 && producto.stock_actual <= producto.stock_minimo
+                                                }"
+                                            >
+                                                <span class="data-label">Stock</span>
+                                                <strong class="data-value stock-value">
+                                                    <span x-text="producto.stock_actual"></span>
+                                                    <small class="stock-unit">unid.</small>
+                                                </strong>
+                                            </div>
+                                        </div>
+                                    </div>
+
+                                    <div class="product-card-footer">
+                                        <div class="product-card-action">
+                                            <span>Ver y editar producto</span>
+                                            <svg class="action-arrow-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                                <line x1="5" y1="12" x2="19" y2="12"></line>
+                                                <polyline points="12 5 19 12 12 19"></polyline>
+                                            </svg>
+                                        </div>
+                                    </div>
+                                </article>
+                            </a>
+                        </template>
+                    </div>
+
+                    <!-- PAGINACIÓN LIGERA -->
+                    <div class="history-pagination-wrapper catalog-pagination" x-show="totalPaginas > 1">
+                        <div class="history-pagination-info">
+                            Página <strong x-text="pagina"></strong> de <strong x-text="totalPaginas"></strong>
+                            (<span x-text="productosFiltrados.length"></span> productos)
+                        </div>
+                        <div class="history-pagination-nav">
+                            <button
+                                type="button"
+                                class="pagination-btn"
+                                :class="{ 'disabled': pagina <= 1 }"
+                                :disabled="pagina <= 1"
+                                @click="irPagina(pagina - 1)"
+                            >
+                                ← Anterior
+                            </button>
+                            <button
+                                type="button"
+                                class="pagination-btn"
+                                :class="{ 'disabled': pagina >= totalPaginas }"
+                                :disabled="pagina >= totalPaginas"
+                                @click="irPagina(pagina + 1)"
+                            >
+                                Siguiente →
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </template>
+
+            <!-- VISTA AGRUPADA EN FILAS DESPLEGABLES (ACORDEÓN CON RENDERIZADO BAJO DEMANDA) -->
+            <template x-if="agruparPor !== 'ninguno' && grupos.length > 0">
+                <div class="catalog-accordion-list">
+                    <template x-for="grupo in grupos" :key="grupo.key">
+                        <section class="catalog-accordion-item" :class="{ 'is-open': grupo.abierto }">
+                            <button
+                                type="button"
+                                class="catalog-accordion-trigger"
+                                @click="grupo.abierto = !grupo.abierto"
+                            >
+                                <div class="accordion-trigger-left">
+                                    <span class="accordion-dot" :class="'dot-' + grupo.color"></span>
+                                    <span class="accordion-title" x-text="grupo.titulo"></span>
+                                    <span class="product-group-count" x-text="grupo.items.length"></span>
+                                </div>
+
+                                <div class="accordion-trigger-right">
+                                    <span class="accordion-hint" x-text="grupo.abierto ? 'Ocultar' : 'Desplegar'"></span>
+                                    <svg class="accordion-chevron" :class="{ 'rotated': grupo.abierto }" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                                        <polyline points="6 9 12 15 18 9"></polyline>
+                                    </svg>
+                                </div>
+                            </button>
+
+                            <!-- Solo se renderizan las tarjetas cuando la fila está desplegada (máx 48 iniciales por grupo) -->
+                            <template x-if="grupo.abierto">
+                                <div class="catalog-accordion-body">
+                                    <div class="products-grid">
+                                        <template x-for="producto in grupo.items.slice(0, grupo.limite)" :key="producto.id">
+                                            <a :href="producto.edit_url" class="product-card-link-wrapper">
+                                                <article class="product-card">
+                                                    <div class="product-card-top">
+                                                        <div class="product-card-avatar">
+                                                            <svg class="product-avatar-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                                                                <path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"></path>
+                                                                <polyline points="3.27 6.96 12 12.01 20.73 6.96"></polyline>
+                                                                <line x1="12" y1="22.08" x2="12" y2="12"></line>
+                                                            </svg>
+                                                        </div>
+
+                                                        <div class="product-card-status">
+                                                            <span
+                                                                class="status-badge"
+                                                                :class="{
+                                                                    'status-inactive': producto.estado === 'inactivo',
+                                                                    'status-danger': producto.estado === 'agotado',
+                                                                    'status-warning': producto.estado === 'bajo',
+                                                                    'status-active': producto.estado === 'disponible'
+                                                                }"
+                                                                x-text="producto.estado_label"
+                                                            ></span>
+                                                        </div>
+                                                    </div>
+
+                                                    <div class="product-card-body">
+                                                        <template x-if="agruparPor !== 'categoria' && producto.categoria_id !== 'sin'">
+                                                            <span class="product-category-pill" x-text="producto.categoria_nombre"></span>
+                                                        </template>
+
+                                                        <h2 class="product-card-name" :title="producto.nombre" x-text="producto.nombre"></h2>
+
+                                                        <div class="product-barcode-chip">
+                                                            <template x-if="producto.codigo_barras">
+                                                                <span style="display: inline-flex; align-items: center; gap: 6px;">
+                                                                    <svg class="barcode-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                                                        <line x1="3" y1="5" x2="3" y2="19"></line>
+                                                                        <line x1="6" y1="5" x2="6" y2="19"></line>
+                                                                        <line x1="10" y1="5" x2="10" y2="19"></line>
+                                                                        <line x1="14" y1="5" x2="14" y2="19"></line>
+                                                                        <line x1="17" y1="5" x2="17" y2="19"></line>
+                                                                        <line x1="21" y1="5" x2="21" y2="19"></line>
+                                                                    </svg>
+                                                                    <code x-text="producto.codigo_barras"></code>
+                                                                </span>
+                                                            </template>
+                                                            <template x-if="!producto.codigo_barras">
+                                                                <span class="no-barcode">Sin código de barras</span>
+                                                            </template>
+                                                        </div>
+
+                                                        <div class="product-card-data">
+                                                            <div class="product-data-box price-box">
+                                                                <span class="data-label">Precio</span>
+                                                                <strong class="data-value price-value" x-text="moneda(producto.precio)"></strong>
+                                                            </div>
+
+                                                            <div
+                                                                class="product-data-box stock-box"
+                                                                :class="{
+                                                                    'is-out': producto.stock_actual === 0,
+                                                                    'is-low': producto.stock_actual > 0 && producto.stock_actual <= producto.stock_minimo
+                                                                }"
+                                                            >
+                                                                <span class="data-label">Stock</span>
+                                                                <strong class="data-value stock-value">
+                                                                    <span x-text="producto.stock_actual"></span>
+                                                                    <small class="stock-unit">unid.</small>
+                                                                </strong>
+                                                            </div>
+                                                        </div>
+                                                    </div>
+
+                                                    <div class="product-card-footer">
+                                                        <div class="product-card-action">
+                                                            <span>Ver y editar producto</span>
+                                                            <svg class="action-arrow-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                                                <line x1="5" y1="12" x2="19" y2="12"></line>
+                                                                <polyline points="12 5 19 12 12 19"></polyline>
+                                                            </svg>
+                                                        </div>
+                                                    </div>
+                                                </article>
+                                            </a>
+                                        </template>
+                                    </div>
+
+                                    <div class="group-load-more-wrap" x-show="grupo.items.length > grupo.limite">
+                                        <button
+                                            type="button"
+                                            class="btn btn-cancel"
+                                            @click="grupo.limite += 48"
+                                        >
+                                            Mostrar 48 más (quedan <span x-text="grupo.items.length - grupo.limite"></span>)
+                                        </button>
+                                    </div>
+                                </div>
+                            </template>
+                        </section>
+                    </template>
+                </div>
+            </template>
+
+            <!-- SIN COINCIDENCIAS EN FILTROS -->
+            <div class="products-live-empty" x-show="productosFiltrados.length === 0" style="display: none;">
+                <svg class="empty-icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                    <circle cx="11" cy="11" r="8"></circle>
+                    <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+                </svg>
+                <strong>No encontramos productos</strong>
+                <span>Intenta con otro término, código de barras, categoría o estado.</span>
+            </div>
+
+        </div>
+    </template>
+
+    <!-- ESTADO VACÍO INICIAL (0 PRODUCTOS EN BD) -->
+    <template x-if="productos.length === 0">
+        <div class="products-empty">
+            <svg class="empty-icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"></path>
+                <polyline points="3.27 6.96 12 12.01 20.73 6.96"></polyline>
+                <line x1="12" y1="22.08" x2="12" y2="12"></line>
+            </svg>
+
+            <strong>Todavía no hay productos registrados</strong>
+            <span>Agrega tu primer producto o importa tu planilla desde Excel / CSV.</span>
+
+            <div class="header-action-buttons" style="margin-top: 14px; justify-content: center;">
+                <button type="button" class="btn btn-lux-import" @click="abrirImportar()">
+                    Importar planilla
+                </button>
+                <a href="{% url 'productos:crear' %}" class="btn btn-lux">
+                    + Nuevo producto
+                </a>
+            </div>
+        </div>
+    </template>
+
+
+    <!-- MODAL DE IMPORTACIÓN MASIVA -->
     <div
-        class="products-live-empty"
-        id="products-live-empty"
-        hidden
+        class="modal-backdrop"
+        x-show="mostrarImportar"
+        x-transition.opacity
+        x-cloak
+        style="display: none;"
+        @click.self="cerrarImportar()"
+        @keydown.escape.window="cerrarImportar()"
     >
-        <svg class="empty-icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-            <circle cx="11" cy="11" r="8"></circle>
-            <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
-        </svg>
+        <div class="restock-modal-card" style="max-width: 520px;">
+            <form @submit.prevent="subirArchivo()">
+                <div class="restock-modal-header">
+                    <div>
+                        <h3 class="modal-title">Importar productos</h3>
+                        <p class="modal-subtitle">Carga masiva desde Excel (.xlsx), CSV o TSV.</p>
+                    </div>
+                    <button type="button" class="btn-modal-close" @click="cerrarImportar()">✕</button>
+                </div>
 
-        <strong>
-            No encontramos productos
-        </strong>
+                <div class="restock-modal-body">
+                    <div class="import-info-box">
+                        <strong>Columnas reconocidas automáticamente:</strong>
+                        <span><code>Codigo</code>, <code>Descripcion</code>, <code>Precio Costo</code>, <code>Precio Venta</code>, <code>Inventario</code>, <code>Inv. Minimo</code> y <code>Departamento</code>.</span>
+                        <small>Si un código de barras ya existe, se actualizarán sus precios, stock y categoría sin duplicarlo.</small>
+                    </div>
 
-        <span>
-            Intenta con otro término o código de barras.
-        </span>
+                    <div class="form-group mt-3">
+                        <label for="archivo-importacion" class="lux-label">Seleccionar archivo *</label>
+                        <input
+                            id="archivo-importacion"
+                            type="file"
+                            x-ref="archivoInput"
+                            accept=".xlsx,.csv,.tsv,.txt"
+                            class="form-control lux-input"
+                            @change="archivoSeleccionado = $event.target.files[0] || null; resultadoImport = null; errorImport = ''"
+                            required
+                        >
+                    </div>
+
+                    <div class="field-error mt-2" x-show="errorImport" x-text="errorImport" style="display: none;"></div>
+
+                    <!-- RESULTADO DE IMPORTACIÓN -->
+                    <div class="import-result-card mt-3" x-show="resultadoImport" style="display: none;">
+                        <strong class="import-result-title" x-text="resultadoImport ? resultadoImport.mensaje : ''"></strong>
+                        <div class="import-result-stats" x-show="resultadoImport">
+                            <span class="stat-pill stat-green">Creados: <strong x-text="resultadoImport ? resultadoImport.creados : 0"></strong></span>
+                            <span class="stat-pill stat-blue">Actualizados: <strong x-text="resultadoImport ? resultadoImport.actualizados : 0"></strong></span>
+                            <span class="stat-pill stat-amber">Categorías nuevas: <strong x-text="resultadoImport ? resultadoImport.categorias_creadas : 0"></strong></span>
+                            <span class="stat-pill stat-muted" x-show="resultadoImport && resultadoImport.omitidos > 0">Omitidos: <strong x-text="resultadoImport ? resultadoImport.omitidos : 0"></strong></span>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="restock-modal-footer">
+                    <button
+                        type="button"
+                        class="btn btn-cancel"
+                        @click="resultadoImport ? window.location.reload() : cerrarImportar()"
+                        :disabled="importando"
+                    >
+                        <span x-text="resultadoImport ? 'Cerrar y actualizar' : 'Cancelar'"></span>
+                    </button>
+
+                    <button
+                        type="submit"
+                        class="btn btn-lux btn-confirm-restock"
+                        x-show="!resultadoImport"
+                        :disabled="importando || !archivoSeleccionado"
+                    >
+                        <span x-show="!importando">Iniciar importación</span>
+                        <span x-show="importando" style="display: none;">Importando...</span>
+                    </button>
+                </div>
+            </form>
+        </div>
     </div>
 
-{% else %}
+</div>
 
-    <div class="products-empty">
+<script>
+function productosCatalogManager() {
+    let agruparInicial = 'ninguno';
+    try {
+        const saved = localStorage.getItem('lux_products_groupby');
+        if (saved && ['ninguno', 'categoria', 'estado'].includes(saved)) {
+            agruparInicial = saved;
+        }
+    } catch (e) {}
 
-        <svg class="empty-icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-            <path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"></path>
-            <polyline points="3.27 6.96 12 12.01 20.73 6.96"></polyline>
-            <line x1="12" y1="22.08" x2="12" y2="12"></line>
-        </svg>
+    return {
+        productos: [],
+        busqueda: '',
+        categoriaFiltro: 'todas',
+        categoriaNombreActual: 'Todas las categorías',
+        estadoFiltro: 'todos',
+        agruparPor: agruparInicial,
+        pagina: 1,
+        porPagina: 48,
+        grupos: [],
 
-        <strong>
-            No encontramos productos
-        </strong>
+        mostrarImportar: false,
+        archivoSeleccionado: null,
+        importando: false,
+        errorImport: '',
+        resultadoImport: null,
 
-        <span>
-            Comienza agregando tu primer producto al inventario.
-        </span>
+        init() {
+            const el = document.getElementById('productos-catalog-data');
+            if (el && el.textContent) {
+                try {
+                    this.productos = JSON.parse(el.textContent);
+                } catch (e) {
+                    this.productos = [];
+                }
+            }
 
-        <a href="{% url 'productos:crear' %}" class="btn btn-lux" style="margin-top: 14px;">
-            + Nuevo producto
-        </a>
+            const urlCat = new URLSearchParams(window.location.search).get('categoria');
+            if (urlCat) {
+                if (urlCat === 'sin') {
+                    this.categoriaFiltro = 'sin';
+                    this.categoriaNombreActual = 'Sin categoría';
+                } else {
+                    const encontrado = this.productos.find(p => p.categoria_id === urlCat);
+                    if (encontrado) {
+                        this.categoriaFiltro = urlCat;
+                        this.categoriaNombreActual = encontrado.categoria_nombre;
+                    }
+                }
+            }
 
-    </div>
+            this.recalcularGrupos();
+        },
 
-{% endif %}
+        moneda(valor) {
+            return '$' + new Intl.NumberFormat('es-CL').format(valor || 0);
+        },
+
+        get productosFiltrados() {
+            const q = this.busqueda.trim().toLowerCase();
+            const cat = this.categoriaFiltro;
+            const est = this.estadoFiltro;
+
+            return this.productos.filter(p => {
+                if (cat !== 'todas' && p.categoria_id !== cat) return false;
+                if (est !== 'todos' && p.estado !== est) return false;
+                if (q) {
+                    const matchName = p.nombre.toLowerCase().includes(q);
+                    const matchCode = p.codigo_barras.toLowerCase().includes(q);
+                    const matchCat = p.categoria_nombre.toLowerCase().includes(q);
+                    if (!matchName && !matchCode && !matchCat) return false;
+                }
+                return true;
+            });
+        },
+
+        get totalPaginas() {
+            return Math.max(1, Math.ceil(this.productosFiltrados.length / this.porPagina));
+        },
+
+        get productosPaginados() {
+            const inicio = (this.pagina - 1) * this.porPagina;
+            return this.productosFiltrados.slice(inicio, inicio + this.porPagina);
+        },
+
+        irPagina(n) {
+            if (n < 1 || n > this.totalPaginas) return;
+            this.pagina = n;
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+        },
+
+        cambiarAgrupacion() {
+            this.pagina = 1;
+            try {
+                localStorage.setItem('lux_products_groupby', this.agruparPor);
+            } catch (e) {}
+            this.recalcularGrupos();
+        },
+
+        get estadoNombreActual() {
+            const nombres = {
+                todos: 'Todos los estados',
+                disponible: 'Con stock (Disponibles)',
+                bajo: 'Por agotarse (Stock bajo)',
+                agotado: 'Sin stock (Agotados)',
+                inactivo: 'Inactivos'
+            };
+            return nombres[this.estadoFiltro] || 'Todos los estados';
+        },
+
+        get agruparNombreActual() {
+            const nombres = {
+                ninguno: 'Vista: Sin agrupar',
+                categoria: 'Agrupar: Por categoría',
+                estado: 'Agrupar: Por estado de stock'
+            };
+            return nombres[this.agruparPor] || 'Vista: Sin agrupar';
+        },
+
+        seleccionarEstado(est) {
+            this.estadoFiltro = est;
+            this.pagina = 1;
+            this.recalcularGrupos();
+        },
+
+        seleccionarCategoria(id, nombre) {
+            this.categoriaFiltro = id;
+            this.categoriaNombreActual = nombre;
+            this.pagina = 1;
+            this.recalcularGrupos();
+        },
+
+        recalcularGrupos() {
+            if (this.agruparPor === 'ninguno') {
+                this.grupos = [];
+                return;
+            }
+
+            const lista = this.productosFiltrados;
+            const hayBusqueda = this.busqueda.trim().length > 0;
+
+            if (this.agruparPor === 'categoria') {
+                const mapa = new Map();
+                lista.forEach(p => {
+                    const key = p.categoria_id;
+                    if (!mapa.has(key)) {
+                        mapa.set(key, {
+                            key: 'cat-' + key,
+                            titulo: p.categoria_nombre,
+                            color: key === 'sin' ? 'muted' : 'primary',
+                            items: [],
+                            limite: 48,
+                            abierto: false
+                        });
+                    }
+                    mapa.get(key).items.push(p);
+                });
+
+                const res = Array.from(mapa.values()).sort((a, b) => {
+                    if (a.titulo === 'Sin categoría') return 1;
+                    if (b.titulo === 'Sin categoría') return -1;
+                    return a.titulo.localeCompare(b.titulo, 'es');
+                });
+
+                if (hayBusqueda || res.length === 1) {
+                    res.forEach(g => { g.abierto = true; });
+                }
+                this.grupos = res;
+            } else if (this.agruparPor === 'estado') {
+                const definicion = [
+                    { estado: 'agotado', titulo: 'Sin stock (Agotados)', color: 'danger' },
+                    { estado: 'bajo', titulo: 'Por agotarse (Stock bajo)', color: 'warning' },
+                    { estado: 'disponible', titulo: 'Con stock (Disponibles)', color: 'success' },
+                    { estado: 'inactivo', titulo: 'Inactivos', color: 'muted' }
+                ];
+
+                const res = [];
+                definicion.forEach(def => {
+                    const items = lista.filter(p => p.estado === def.estado);
+                    if (items.length > 0) {
+                        res.push({
+                            key: 'est-' + def.estado,
+                            titulo: def.titulo,
+                            color: def.color,
+                            items: items,
+                            limite: 48,
+                            abierto: false
+                        });
+                    }
+                });
+                if (hayBusqueda || res.length === 1) {
+                    res.forEach(g => { g.abierto = true; });
+                }
+                this.grupos = res;
+            }
+        },
+
+        abrirImportar() {
+            this.errorImport = '';
+            this.resultadoImport = null;
+            this.archivoSeleccionado = null;
+            if (this.$refs.archivoInput) this.$refs.archivoInput.value = '';
+            this.mostrarImportar = true;
+        },
+
+        cerrarImportar() {
+            if (this.importando) return;
+            this.mostrarImportar = false;
+        },
+
+        async subirArchivo() {
+            if (!this.archivoSeleccionado || this.importando) return;
+            this.importando = true;
+            this.errorImport = '';
+            this.resultadoImport = null;
+
+            const csrf = document.querySelector('[name=csrfmiddlewaretoken]').value;
+            const fd = new FormData();
+            fd.append('archivo', this.archivoSeleccionado);
+
+            try {
+                const res = await fetch(`{% url 'productos:importar_productos' %}`, {
+                    method: 'POST',
+                    credentials: 'same-origin',
+                    headers: {
+                        'X-CSRFToken': csrf,
+                        'X-Requested-With': 'XMLHttpRequest'
+                    },
+                    body: fd
+                });
+                const data = await res.json();
+                if (!res.ok || !data.ok) {
+                    this.errorImport = data.mensaje || 'No se pudo procesar el archivo.';
+                    return;
+                }
+                this.resultadoImport = data;
+            } catch (e) {
+                this.errorImport = 'Error de conexión al subir el archivo.';
+            } finally {
+                this.importando = false;
+            }
+        }
+    };
+}
+</script>
 
 {% endblock %}

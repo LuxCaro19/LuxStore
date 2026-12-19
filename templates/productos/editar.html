@@ -182,6 +182,93 @@
 
                     <div class="product-fields">
 
+                        <div
+                            class="product-field"
+                            x-data="{
+                                creandoCat: false,
+                                nuevaCat: '',
+                                guardandoCat: false,
+                                errorCat: '',
+                                async crearCategoria() {
+                                    const nombre = this.nuevaCat.trim();
+                                    if (!nombre || this.guardandoCat) return;
+                                    this.guardandoCat = true;
+                                    this.errorCat = '';
+                                    const csrf = document.querySelector('[name=csrfmiddlewaretoken]').value;
+                                    try {
+                                        const res = await fetch('{% url 'productos:crear_categoria_rapida' %}', {
+                                            method: 'POST',
+                                            credentials: 'same-origin',
+                                            headers: {
+                                                'Content-Type': 'application/json',
+                                                'X-CSRFToken': csrf,
+                                                'X-Requested-With': 'XMLHttpRequest'
+                                            },
+                                            body: JSON.stringify({ nombre })
+                                        });
+                                        const data = await res.json();
+                                        if (!res.ok || !data.ok) {
+                                            this.errorCat = data.mensaje || 'No se pudo crear.';
+                                            return;
+                                        }
+                                        const sel = document.getElementById('{{ form.categoria.id_for_label }}');
+                                        if (sel) {
+                                            let opt = Array.from(sel.options).find(o => o.value === String(data.categoria.id));
+                                            if (!opt) {
+                                                opt = new Option(data.categoria.nombre, String(data.categoria.id), true, true);
+                                                sel.add(opt);
+                                            }
+                                            sel.value = String(data.categoria.id);
+                                            sel.dispatchEvent(new Event('change', { bubbles: true }));
+                                        }
+                                        this.nuevaCat = '';
+                                        this.creandoCat = false;
+                                    } catch (e) {
+                                        this.errorCat = 'Error de conexión.';
+                                    } finally {
+                                        this.guardandoCat = false;
+                                    }
+                                }
+                            }"
+                        >
+                            <div class="lux-label-row">
+                                <label for="{{ form.categoria.id_for_label }}" class="lux-label">
+                                    Categoría / Departamento
+                                </label>
+                                <button
+                                    type="button"
+                                    class="btn-inline-add-cat"
+                                    @click="creandoCat = !creandoCat; errorCat = ''; $nextTick(() => { if (creandoCat && $refs.inputNuevaCat) $refs.inputNuevaCat.focus(); })"
+                                >
+                                    <span x-text="creandoCat ? 'Cancelar' : '+ Nueva'"></span>
+                                </button>
+                            </div>
+
+                            {{ form.categoria }}
+
+                            <div class="inline-cat-creator" x-show="creandoCat" x-transition x-cloak style="display: none;">
+                                <input
+                                    type="text"
+                                    x-model="nuevaCat"
+                                    x-ref="inputNuevaCat"
+                                    class="form-control lux-input"
+                                    placeholder="Nombre de la categoría..."
+                                    maxlength="80"
+                                    @keydown.enter.prevent="crearCategoria()"
+                                >
+                                <button
+                                    type="button"
+                                    class="btn btn-lux btn-inline-save-cat"
+                                    @click="crearCategoria()"
+                                    :disabled="guardandoCat"
+                                >
+                                    <span x-show="!guardandoCat">Crear</span>
+                                    <span x-show="guardandoCat" style="display: none;">...</span>
+                                </button>
+                            </div>
+                            <div class="lux-field-error" x-show="errorCat" x-text="errorCat" style="display: none;"></div>
+                        </div>
+
                         <div class="product-field">
 
                             <label

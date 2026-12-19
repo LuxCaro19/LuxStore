@@ -7,11 +7,15 @@ Inventario | LuxStore
 
 {% block content %}
 
+{{ productos_data|json_script:"inventario-catalog-data" }}
+
 <div
     class="inventory-page"
     x-data="inventarioManager()"
     x-init="init()"
 >
+
+    <form style="display: none;">{% csrf_token %}</form>
 
     <!-- ENCABEZADO DE PÁGINA -->
     <div class="page-header">
@@ -120,23 +124,86 @@ Inventario | LuxStore
             <input
                 type="search"
                 x-model="busqueda"
-                @input="aplicarFiltros()"
+                @input.debounce.150ms="pagina = 1"
                 class="inventory-search-input"
-                placeholder="Buscar por nombre o escanear código de barras..."
+                placeholder="Buscar nombre, código o categoría..."
                 autocomplete="off"
             >
             <button
                 type="button"
                 x-show="busqueda"
-                @click="busqueda = ''; aplicarFiltros()"
+                @click="busqueda = ''; pagina = 1"
                 class="search-clear-btn"
                 title="Limpiar búsqueda"
+                style="display: none;"
             >
                 ✕
             </button>
         </div>
 
-        <div class="inventory-filter-pills">
+        <div class="catalog-filter-actions">
+            <div
+                class="lux-cat-dropdown-wrap"
+                x-data="{ abiertoCat: false, buscarCat: '' }"
+                @click.outside="abiertoCat = false"
+                @keydown.escape.window="abiertoCat = false"
+            >
+                <button
+                    type="button"
+                    class="lux-cat-trigger"
+                    :class="{ 'active': abiertoCat }"
+                    @click="abiertoCat = !abiertoCat; if (abiertoCat) $nextTick(() => { if ($refs.catSearchInv) $refs.catSearchInv.focus(); })"
+                >
+                    <span class="lux-cat-trigger-text" x-text="categoriaNombreActual"></span>
+                    <svg class="lux-cat-chevron" :class="{ 'rotated': abiertoCat }" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                        <polyline points="6 9 12 15 18 9"></polyline>
+                    </svg>
+                </button>
+
+                <div class="lux-cat-menu" x-show="abiertoCat" x-transition x-cloak style="display: none;">
+                    <input
+                        type="search"
+                        x-model="buscarCat"
+                        x-ref="catSearchInv"
+                        class="lux-cat-search"
+                        placeholder="Filtrar categoría..."
+                        autocomplete="off"
+                    >
+                    <div class="lux-cat-list">
+                        <button
+                            type="button"
+                            class="lux-cat-item"
+                            :class="{ 'selected': categoriaFiltro === 'todas' }"
+                            @click="seleccionarCategoria('todas', 'Todas las categorías'); abiertoCat = false; buscarCat = ''"
+                        >
+                            <span>Todas las categorías</span>
+                        </button>
+                        <button
+                            type="button"
+                            class="lux-cat-item"
+                            :class="{ 'selected': categoriaFiltro === 'sin' }"
+                            x-show="!buscarCat || 'sin categoría'.includes(buscarCat.toLowerCase())"
+                            @click="seleccionarCategoria('sin', 'Sin categoría'); abiertoCat = false; buscarCat = ''"
+                        >
+                            <span>Sin categoría</span>
+                        </button>
+                        {% for cat in categorias %}
+                            <button
+                                type="button"
+                                class="lux-cat-item"
+                                :class="{ 'selected': categoriaFiltro === '{{ cat.id }}' }"
+                                x-show="!buscarCat || '{{ cat.nombre|lower|escapejs }}'.includes(buscarCat.toLowerCase())"
+                                @click="seleccionarCategoria('{{ cat.id }}', '{{ cat.nombre|escapejs }}'); abiertoCat = false; buscarCat = ''"
+                            >
+                                <span>{{ cat.nombre }}</span>
+                            </button>
+                        {% endfor %}
+                    </div>
+                </div>
+            </div>
+
+            <div class="inventory-filter-pills">
+
             <button
                 type="button"
                 class="filter-pill"
@@ -175,6 +242,7 @@ Inventario | LuxStore
             >
                 Disponibles
             </button>
+            </div>
         </div>
 
     </div>
@@ -194,229 +262,233 @@ Inventario | LuxStore
         <span x-text="toastMensaje"></span>
     </div>
 
-    <!-- LISTADO DE PRODUCTOS (GRID) -->
-    {% if productos %}
-
-        <div class="inventory-grid" id="inventory-grid">
-
-            {% for producto in productos %}
-
-                <article
-                    class="inventory-card"
-                    data-product-card
-                    data-id="{{ producto.id }}"
-                    data-name="{{ producto.nombre|lower }}"
-                    data-code="{{ producto.codigo_barras|default:''|lower }}"
-                    data-stock="{{ producto.stock_actual }}"
-                    data-min="{{ producto.stock_minimo }}"
-                    data-status="{% if producto.stock_actual == 0 %}empty{% elif producto.stock_actual <= producto.stock_minimo %}low{% else %}ok{% endif %}"
-                >
-                    <!-- CABECERA -->
-                    <div class="inventory-card-top">
-                        <div class="inventory-product-avatar">
-                            <svg class="product-avatar-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-                                <path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"></path>
-                                <polyline points="3.27 6.96 12 12.01 20.73 6.96"></polyline>
-                                <line x1="12" y1="22.08" x2="12" y2="12"></line>
-                            </svg>
-                        </div>
-
-                        <div class="inventory-status-wrap">
-                            {% if producto.stock_actual == 0 %}
-                                <span class="status-badge status-danger" data-badge>
-                                    Sin stock
-                                </span>
-                            {% elif producto.stock_actual <= producto.stock_minimo %}
-                                <span class="status-badge status-warning" data-badge>
-                                    Stock bajo
-                                </span>
-                            {% else %}
-                                <span class="status-badge status-active" data-badge>
-                                    Disponible
-                                </span>
-                            {% endif %}
-                        </div>
-                    </div>
-
-                    <!-- CUERPO -->
-                    <div class="inventory-card-body">
-                        <h2 class="inventory-product-name" title="{{ producto.nombre }}">
-                            {{ producto.nombre }}
-                        </h2>
-
-                        <div class="product-barcode-chip">
-                            {% if producto.codigo_barras %}
-                                <svg class="barcode-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                                    <line x1="3" y1="5" x2="3" y2="19"></line>
-                                    <line x1="6" y1="5" x2="6" y2="19"></line>
-                                    <line x1="10" y1="5" x2="10" y2="19"></line>
-                                    <line x1="14" y1="5" x2="14" y2="19"></line>
-                                    <line x1="17" y1="5" x2="17" y2="19"></line>
-                                    <line x1="21" y1="5" x2="21" y2="19"></line>
+    <!-- LISTADO DE PRODUCTOS PAGINADO (MÁX 48 POR PÁGINA) -->
+    <template x-if="productos.length > 0">
+        <div>
+            <div class="inventory-grid" id="inventory-grid" x-show="productosFiltrados.length > 0">
+                <template x-for="producto in productosPaginados" :key="producto.id">
+                    <article class="inventory-card">
+                        <!-- CABECERA -->
+                        <div class="inventory-card-top">
+                            <div class="inventory-product-avatar">
+                                <svg class="product-avatar-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                                    <path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"></path>
+                                    <polyline points="3.27 6.96 12 12.01 20.73 6.96"></polyline>
+                                    <line x1="12" y1="22.08" x2="12" y2="12"></line>
                                 </svg>
-                                <code>{{ producto.codigo_barras }}</code>
-                            {% else %}
-                                <span class="no-barcode">Sin código de barras</span>
-                            {% endif %}
-                        </div>
-
-                        <!-- MÉTRICAS DE STOCK -->
-                        <div class="inventory-stock-data">
-                            <div class="stock-box-actual {% if producto.stock_actual == 0 %}is-out{% elif producto.stock_actual <= producto.stock_minimo %}is-low{% endif %}" data-actual-box>
-                                <span class="stock-label">Stock disponible</span>
-                                <strong class="stock-number">
-                                    <span data-stock-display>{{ producto.stock_actual }}</span>
-                                    <small class="stock-unit">unid.</small>
-                                </strong>
                             </div>
 
-                            <div class="stock-box-min">
-                                <span class="stock-label">Nivel mínimo</span>
-                                <strong class="stock-number">
-                                    {{ producto.stock_minimo }}
-                                    <small class="stock-unit">unid.</small>
-                                </strong>
+                            <div class="inventory-status-wrap">
+                                <span
+                                    class="status-badge"
+                                    :class="{
+                                        'status-danger': producto.estado === 'empty',
+                                        'status-warning': producto.estado === 'low',
+                                        'status-active': producto.estado === 'ok'
+                                    }"
+                                    x-text="producto.estado_label"
+                                ></span>
                             </div>
                         </div>
 
-                        <!-- BARRA VISUAL DE NIVEL -->
-                        <div class="stock-progress-track" title="Nivel de existencias">
-                            <div
-                                class="stock-progress-bar {% if producto.stock_actual == 0 %}bar-empty{% elif producto.stock_actual <= producto.stock_minimo %}bar-low{% else %}bar-ok{% endif %}"
-                                data-progress-bar
-                                style="width: {% if producto.stock_actual == 0 %}0%{% elif producto.stock_minimo > 0 and producto.stock_actual <= producto.stock_minimo %}40%{% else %}100%{% endif %};"
-                            ></div>
+                        <!-- CONTENIDO -->
+                        <div class="inventory-card-body">
+                            <template x-if="producto.categoria_id !== 'sin'">
+                                <span class="product-category-pill" x-text="producto.categoria_nombre"></span>
+                            </template>
+
+                            <h2 class="inventory-product-name" :title="producto.nombre" x-text="producto.nombre"></h2>
+
+                            <div class="inventory-meta-row">
+                                <div class="inventory-barcode-chip">
+                                    <code x-text="producto.codigo_barras || 'Sin código'"></code>
+                                </div>
+                                <span class="inventory-price-chip" x-text="moneda(producto.precio)"></span>
+                            </div>
+
+                            <!-- BLOQUE DE EXISTENCIAS -->
+                            <div class="inventory-stock-block">
+                                <div class="stock-numbers-row">
+                                    <div class="stock-actual-wrap">
+                                        <span class="stock-label-sm">Existencias</span>
+                                        <strong
+                                            class="stock-number-lg"
+                                            :class="{
+                                                'text-red': producto.stock_actual === 0,
+                                                'text-amber': producto.stock_actual > 0 && producto.stock_actual <= producto.stock_minimo
+                                            }"
+                                        >
+                                            <span x-text="producto.stock_actual"></span> <small>unid.</small>
+                                        </strong>
+                                    </div>
+                                    <div class="stock-min-wrap">
+                                        <span class="stock-label-sm">Mínimo</span>
+                                        <span class="stock-min-val"><span x-text="producto.stock_minimo"></span> unid.</span>
+                                    </div>
+                                </div>
+
+                                <div class="stock-progress-track">
+                                    <div
+                                        class="stock-progress-fill"
+                                        :class="'fill-' + producto.estado"
+                                        :style="'width: ' + producto.pct + '%'"
+                                    ></div>
+                                </div>
+                            </div>
                         </div>
-                    </div>
 
-                    <!-- ACCIONES: BOTÓN REPONER STOCK + EDITAR FICHA -->
-                    <div class="inventory-card-footer">
-                        <button
-                            type="button"
-                            class="btn-quick-restock"
-                            @click="abrirModal({{ producto.id }}, '{{ producto.nombre|escapejs }}', {{ producto.stock_actual }}, {{ producto.stock_minimo }})"
-                            title="Ingresar o sumar mercadería"
-                        >
-                            <svg class="restock-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-                                <line x1="12" y1="5" x2="12" y2="19"></line>
-                                <line x1="5" y1="12" x2="19" y2="12"></line>
-                            </svg>
-                            <span>+ Reponer</span>
-                        </button>
+                        <!-- ACCIONES: BOTÓN REPONER STOCK + EDITAR FICHA -->
+                        <div class="inventory-card-footer">
+                            <button
+                                type="button"
+                                class="btn-quick-restock"
+                                @click="abrirModal(producto)"
+                                title="Ingresar o sumar mercadería"
+                            >
+                                <svg class="restock-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                                    <line x1="12" y1="5" x2="12" y2="19"></line>
+                                    <line x1="5" y1="12" x2="19" y2="12"></line>
+                                </svg>
+                                <span>Reponer</span>
+                            </button>
 
-                        <a
-                            href="{% url 'productos:editar' producto.pk %}"
-                            class="inventory-edit-link"
-                            title="Editar ficha completa"
-                        >
-                            <span>Ficha</span>
-                            <svg class="action-arrow-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                                <line x1="5" y1="12" x2="19" y2="12"></line>
-                                <polyline points="12 5 19 12 12 19"></polyline>
-                            </svg>
-                        </a>
-                    </div>
-                </article>
+                            <a
+                                :href="producto.edit_url"
+                                class="inventory-edit-link"
+                                title="Editar ficha completa"
+                            >
+                                Editar ficha →
+                            </a>
+                        </div>
+                    </article>
+                </template>
+            </div>
 
-            {% endfor %}
+            <!-- PAGINACIÓN LIGERA -->
+            <div class="history-pagination-wrapper catalog-pagination" x-show="totalPaginas > 1 && productosFiltrados.length > 0">
+                <div class="history-pagination-info">
+                    Página <strong x-text="pagina"></strong> de <strong x-text="totalPaginas"></strong>
+                    (<span x-text="productosFiltrados.length"></span> productos)
+                </div>
+                <div class="history-pagination-nav">
+                    <button
+                        type="button"
+                        class="pagination-btn"
+                        :class="{ 'disabled': pagina <= 1 }"
+                        :disabled="pagina <= 1"
+                        @click="irPagina(pagina - 1)"
+                    >
+                        ← Anterior
+                    </button>
+                    <button
+                        type="button"
+                        class="pagination-btn"
+                        :class="{ 'disabled': pagina >= totalPaginas }"
+                        :disabled="pagina >= totalPaginas"
+                        @click="irPagina(pagina + 1)"
+                    >
+                        Siguiente →
+                    </button>
+                </div>
+            </div>
 
+            <!-- MENSAJE DE BÚSQUEDA SIN RESULTADOS -->
+            <div class="products-live-empty" x-show="productosFiltrados.length === 0" style="display: none;">
+                <svg class="empty-icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                    <circle cx="11" cy="11" r="8"></circle>
+                    <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+                </svg>
+                <strong>No hay productos que coincidan</strong>
+                <span>Prueba limpiando el filtro de estado o buscando con otro nombre.</span>
+            </div>
         </div>
+    </template>
 
-        <div class="products-live-empty" id="inventory-live-empty" hidden>
-            <svg class="empty-icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-                <circle cx="11" cy="11" r="8"></circle>
-                <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
-            </svg>
-            <strong>No se encontraron productos</strong>
-            <span>Intenta con otro término o cambia el filtro de existencias.</span>
-        </div>
-
-    {% else %}
-
+    <template x-if="productos.length === 0">
         <div class="products-empty">
             <svg class="empty-icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
                 <path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"></path>
-                <polyline points="3.27 6.96 12 12.01 20.73 6.96"></polyline>
-                <line x1="12" y1="22.08" x2="12" y2="12"></line>
             </svg>
-            <strong>No hay productos en inventario</strong>
-            <span>Comienza agregando tu primer producto al sistema.</span>
+            <strong>Todavía no hay productos activos</strong>
+            <span>Crea tu primer producto para gestionar su inventario aquí.</span>
             <a href="{% url 'productos:crear' %}" class="btn btn-lux" style="margin-top: 14px;">
-                + Nuevo producto
+                <span>Nuevo producto</span>
             </a>
         </div>
-
-    {% endif %}
+    </template>
 
 
     <!-- MODAL DE REPOSICIÓN RÁPIDA DE STOCK -->
     <div
+        class="modal-backdrop"
         x-show="modalAbierto"
         x-transition.opacity
-        class="modal-backdrop"
         style="display: none;"
+        @click.self="cerrarModal()"
         @keydown.escape.window="cerrarModal()"
     >
         <div
             class="restock-modal-card"
-            @click.outside="cerrarModal()"
+            x-show="modalAbierto"
+            x-transition:enter="modal-scale-enter"
+            x-transition:leave="modal-scale-leave"
         >
             <!-- CABECERA MODAL -->
             <div class="restock-modal-header">
                 <div>
-                    <h3 class="modal-title">Recepción de mercadería</h3>
+                    <h3 class="modal-title">Reponer stock</h3>
                     <p class="modal-subtitle" x-text="productoSeleccionado ? productoSeleccionado.nombre : ''"></p>
                 </div>
+
                 <button
                     type="button"
                     class="btn-modal-close"
                     @click="cerrarModal()"
-                    title="Cerrar ventana"
                 >
                     ✕
                 </button>
             </div>
 
             <!-- CUERPO MODAL -->
-            <div class="restock-modal-body">
+            <div class="restock-modal-body" x-show="productoSeleccionado">
 
-                <!-- INFO DE STOCK ACTUAL -->
                 <div class="restock-info-grid">
                     <div class="restock-info-item">
-                        <span>Stock en tienda</span>
-                        <strong x-text="productoSeleccionado ? productoSeleccionado.stockActual + ' unid.' : ''"></strong>
+                        <span>Stock actual</span>
+                        <strong x-text="productoSeleccionado ? (productoSeleccionado.stock_actual + ' unid.') : ''"></strong>
                     </div>
                     <div class="restock-info-item">
                         <span>Stock mínimo</span>
-                        <strong x-text="productoSeleccionado ? productoSeleccionado.stockMinimo + ' unid.' : ''"></strong>
+                        <strong x-text="productoSeleccionado ? (productoSeleccionado.stock_minimo + ' unid.') : ''"></strong>
                     </div>
                 </div>
 
-                <!-- SELECTOR DE CANTIDAD RÁPIDA -->
                 <div class="form-group mt-3">
-                    <label class="lux-label">Unidades que llegaron (+)</label>
-                    
+                    <label for="cantidad-ingreso" class="lux-label">Cantidad a ingresar</label>
+
+                    <!-- BOTONES DE SUMA RÁPIDA -->
                     <div class="quick-add-buttons">
                         <button type="button" class="btn-quick-num" @click="sumarCantidad(1)">+1</button>
                         <button type="button" class="btn-quick-num" @click="sumarCantidad(5)">+5</button>
                         <button type="button" class="btn-quick-num" @click="sumarCantidad(10)">+10</button>
-                        <button type="button" class="btn-quick-num" @click="sumarCantidad(24)">+24</button>
+                        <button type="button" class="btn-quick-num" @click="sumarCantidad(20)">+20</button>
                         <button type="button" class="btn-quick-num" @click="sumarCantidad(50)">+50</button>
                     </div>
 
                     <div class="restock-input-row">
                         <input
+                            id="cantidad-ingreso"
                             type="number"
                             min="1"
                             x-model.number="cantidadIngreso"
                             class="form-control lux-input restock-input"
-                            @keydown.enter.prevent="guardarAjuste()"
+                            @keydown.enter="guardarAjuste()"
+                            autofocus
                         >
                         <span class="restock-input-unit">unidades</span>
                     </div>
                 </div>
 
-                <!-- PREVIEW DEL NUEVO STOCK -->
                 <div class="restock-result-preview">
                     <span>Nuevo stock resultante:</span>
                     <strong class="result-number">
@@ -458,8 +530,13 @@ Inventario | LuxStore
 <script>
 function inventarioManager() {
     return {
+        productos: [],
         busqueda: '',
         filtroEstado: 'todos',
+        categoriaFiltro: 'todas',
+        categoriaNombreActual: 'Todas las categorías',
+        pagina: 1,
+        porPagina: 48,
         toastMensaje: '',
         toastTimer: null,
 
@@ -478,58 +555,76 @@ function inventarioManager() {
         },
 
         init() {
-            this.aplicarFiltros();
+            const el = document.getElementById('inventario-catalog-data');
+            if (el && el.textContent) {
+                try {
+                    this.productos = JSON.parse(el.textContent);
+                } catch (e) {
+                    this.productos = [];
+                }
+            }
+        },
+
+        moneda(valor) {
+            return '$' + new Intl.NumberFormat('es-CL').format(valor || 0);
+        },
+
+        get productosFiltrados() {
+            const query = this.busqueda.trim().toLowerCase();
+            const est = this.filtroEstado;
+            const cat = this.categoriaFiltro;
+
+            return this.productos.filter(p => {
+                if (cat !== 'todas' && p.categoria_id !== cat) return false;
+                if (est !== 'todos' && p.estado !== est) return false;
+                if (query) {
+                    const mName = p.nombre.toLowerCase().includes(query);
+                    const mCode = p.codigo_barras.toLowerCase().includes(query);
+                    const mCat = p.categoria_nombre.toLowerCase().includes(query);
+                    if (!mName && !mCode && !mCat) return false;
+                }
+                return true;
+            });
+        },
+
+        get totalPaginas() {
+            return Math.max(1, Math.ceil(this.productosFiltrados.length / this.porPagina));
+        },
+
+        get productosPaginados() {
+            const inicio = (this.pagina - 1) * this.porPagina;
+            return this.productosFiltrados.slice(inicio, inicio + this.porPagina);
+        },
+
+        irPagina(n) {
+            if (n < 1 || n > this.totalPaginas) return;
+            this.pagina = n;
+            window.scrollTo({ top: 0, behavior: 'smooth' });
         },
 
         get nuevoStockCalculado() {
             if (!this.productoSeleccionado) return 0;
             const cant = parseInt(this.cantidadIngreso) || 0;
-            return this.productoSeleccionado.stockActual + cant;
+            return this.productoSeleccionado.stock_actual + cant;
         },
 
         setFiltro(estado) {
             this.filtroEstado = estado;
-            this.aplicarFiltros();
+            this.pagina = 1;
+        },
+
+        seleccionarCategoria(id, nombre) {
+            this.categoriaFiltro = id;
+            this.categoriaNombreActual = nombre;
+            this.pagina = 1;
         },
 
         sumarCantidad(n) {
             this.cantidadIngreso = (parseInt(this.cantidadIngreso) || 0) + n;
         },
 
-        aplicarFiltros() {
-            const query = this.busqueda.trim().toLowerCase();
-            const cards = document.querySelectorAll('[data-product-card]');
-            const emptyNotice = document.getElementById('inventory-live-empty');
-            let visibleCount = 0;
-
-            cards.forEach(card => {
-                const name = card.dataset.name || '';
-                const code = card.dataset.code || '';
-                const status = card.dataset.status || '';
-
-                const matchesQuery = !query || name.includes(query) || code.includes(query);
-                const matchesStatus = (this.filtroEstado === 'todos') || (status === this.filtroEstado);
-
-                if (matchesQuery && matchesStatus) {
-                    card.hidden = false;
-                    visibleCount++;
-                } else {
-                    card.hidden = true;
-                }
-            });
-
-            if (emptyNotice) {
-                emptyNotice.hidden = (visibleCount > 0);
-            }
-        },
-
-        abrirModal(id, nombre, stockActual, stockMinimo) {
-            this.productoSeleccionado = {
-                id: id,
-                nombre: nombre,
-                stockActual: stockActual,
-                stockMinimo: stockMinimo
-            };
+        abrirModal(producto) {
+            this.productoSeleccionado = producto;
             this.cantidadIngreso = 5;
             this.modalError = '';
             this.modalAbierto = true;
@@ -541,124 +636,19 @@ function inventarioManager() {
             this.modalError = '';
         },
 
-        async guardarAjuste() {
-            if (this.guardandoAjuste || !this.productoSeleccionado) return;
-            const cant = parseInt(this.cantidadIngreso);
-            if (!cant || cant < 1) {
-                this.modalError = 'Ingresa una cantidad mayor a 0.';
-                return;
-            }
-
-            this.guardandoAjuste = true;
-            this.modalError = '';
-
-            const url = `/productos/${this.productoSeleccionado.id}/ajustar-stock/`;
-            const formData = new FormData();
-            formData.append('cantidad', cant);
-
-            // Obtener CSRF token
-            const csrfToken = document.querySelector('[name=csrfmiddlewaretoken]')?.value 
-                || (document.cookie.match(/csrftoken=([^;]+)/) || [])[1] || '';
-
-            try {
-                const response = await fetch(url, {
-                    method: 'POST',
-                    body: formData,
-                    headers: {
-                        'X-CSRFToken': csrfToken,
-                        'X-Requested-With': 'XMLHttpRequest'
-                    }
-                });
-
-                const data = await response.json();
-
-                if (!response.ok || !data.ok) {
-                    this.modalError = data.error || 'No se pudo actualizar el stock.';
-                    return;
-                }
-
-                // Actualizar la card en el DOM
-                this.actualizarCardDom(data);
-
-                // Recalcular KPIs
-                this.recalcularKpis();
-
-                // Mostrar toast de éxito
-                this.mostrarToast(`¡Se agregaron +${cant} unid. a ${this.productoSeleccionado.nombre}!`);
-
-                this.cerrarModal();
-
-            } catch (err) {
-                this.modalError = 'Error de conexión con el servidor.';
-            } finally {
-                this.guardandoAjuste = false;
-            }
-        },
-
-        actualizarCardDom(data) {
-            const card = document.querySelector(`[data-id="${data.producto_id}"]`);
-            if (!card) return;
-
-            // Actualizar dataset
-            card.dataset.stock = data.stock_actual;
-            card.dataset.status = data.estado;
-
-            // Actualizar número en DOM
-            const displaySpan = card.querySelector('[data-stock-display]');
-            if (displaySpan) {
-                displaySpan.textContent = data.stock_actual;
-            }
-
-            // Actualizar badge
-            const badge = card.querySelector('[data-badge]');
-            if (badge) {
-                badge.className = 'status-badge ' + (
-                    data.estado === 'empty' ? 'status-danger' : 
-                    data.estado === 'low' ? 'status-warning' : 'status-active'
-                );
-                badge.textContent = data.estado_label;
-            }
-
-            // Actualizar caja de stock
-            const box = card.querySelector('[data-actual-box]');
-            if (box) {
-                box.className = 'stock-box-actual ' + (
-                    data.estado === 'empty' ? 'is-out' : 
-                    data.estado === 'low' ? 'is-low' : ''
-                );
-            }
-
-            // Actualizar barra de progreso
-            const bar = card.querySelector('[data-progress-bar]');
-            if (bar) {
-                bar.className = 'stock-progress-bar ' + (
-                    data.estado === 'empty' ? 'bar-empty' : 
-                    data.estado === 'low' ? 'bar-low' : 'bar-ok'
-                );
-                bar.style.width = (data.estado === 'empty' ? '0%' : (data.estado === 'low' ? '40%' : '100%'));
-            }
-
-            // Reaplicar filtros por si el estado cambió
-            this.aplicarFiltros();
-        },
-
         recalcularKpis() {
-            const cards = document.querySelectorAll('[data-product-card]');
-            let total = cards.length;
             let quiebre = 0;
             let sinStock = 0;
 
-            cards.forEach(card => {
-                const st = card.dataset.status;
-                if (st === 'empty') {
+            this.productos.forEach(p => {
+                if (p.stock_actual === 0) {
                     sinStock++;
-                    quiebre++;
-                } else if (st === 'low') {
+                } else if (p.stock_actual <= p.stock_minimo) {
                     quiebre++;
                 }
             });
 
-            this.kpis.total = total;
+            this.kpis.total = this.productos.length;
             this.kpis.quiebre = quiebre;
             this.kpis.sinStock = sinStock;
         },
@@ -669,6 +659,66 @@ function inventarioManager() {
             this.toastTimer = setTimeout(() => {
                 this.toastMensaje = '';
             }, 3500);
+        },
+
+        async guardarAjuste() {
+            if (!this.productoSeleccionado || this.guardandoAjuste) return;
+
+            const cantidad = parseInt(this.cantidadIngreso);
+            if (!cantidad || cantidad < 1) {
+                this.modalError = 'Ingresa una cantidad válida mayor a 0.';
+                return;
+            }
+
+            this.guardandoAjuste = true;
+            this.modalError = '';
+
+            const csrfToken = document.querySelector('[name=csrfmiddlewaretoken]')?.value || '';
+
+            try {
+                const body = new URLSearchParams();
+                body.append('cantidad', cantidad);
+
+                const res = await fetch(`/productos/${this.productoSeleccionado.id}/ajustar-stock/`, {
+                    method: 'POST',
+                    credentials: 'same-origin',
+                    headers: {
+                        'X-CSRFToken': csrfToken,
+                        'X-Requested-With': 'XMLHttpRequest',
+                        'Content-Type': 'application/x-www-form-urlencoded'
+                    },
+                    body: body.toString()
+                });
+
+                const data = await res.json();
+
+                if (!res.ok || !data.ok) {
+                    this.modalError = data.error || 'No se pudo actualizar el stock.';
+                    return;
+                }
+
+                const p = this.productoSeleccionado;
+                p.stock_actual = data.stock_actual;
+                p.estado = data.estado;
+                p.estado_label = data.estado_label;
+                if (p.stock_actual === 0) {
+                    p.pct = 0;
+                } else if (p.stock_minimo > 0) {
+                    p.pct = Math.min(100, Math.round((p.stock_actual / (p.stock_minimo * 2)) * 100));
+                } else {
+                    p.pct = 100;
+                }
+
+                this.recalcularKpis();
+                const nombreProd = p.nombre;
+                this.cerrarModal();
+                this.mostrarToast(`+${cantidad} unid. ingresadas a ${nombreProd}. Stock actual: ${data.stock_actual}`);
+
+            } catch (err) {
+                this.modalError = 'Error de conexión con el servidor.';
+            } finally {
+                this.guardandoAjuste = false;
+            }
         }
     };
 }

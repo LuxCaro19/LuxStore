@@ -1,9 +1,20 @@
 from django import forms
 
-from .models import Producto
+from .models import Categoria, Producto
 
 
 class ProductoForm(forms.ModelForm):
+    categoria = forms.ModelChoiceField(
+        queryset=Categoria.objects.filter(activo=True).order_by("nombre"),
+        required=False,
+        empty_label="Sin categoría",
+        widget=forms.Select(
+            attrs={
+                "class": "form-select lux-input",
+            }
+        ),
+    )
+
     porcentaje_ganancia = forms.DecimalField(
         required=False,
         initial=0,
@@ -24,6 +35,7 @@ class ProductoForm(forms.ModelForm):
 
         fields = [
             "nombre",
+            "categoria",
             "codigo_barras",
             "precio_compra",
             "porcentaje_ganancia",

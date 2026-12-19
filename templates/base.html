@@ -27,130 +27,80 @@
 
 <body>
 
+<script>
+function appLayout() {
+    let inicial = true;
+    try {
+        const saved = localStorage.getItem('lux_sidebar_open');
+        if (saved !== null) {
+            inicial = (saved === 'true');
+        }
+    } catch (e) {}
+
+    return {
+        sidebarExpandida: inicial,
+        menuMovil: false,
+
+        toggleSidebar() {
+            this.sidebarExpandida = !this.sidebarExpandida;
+            try {
+                localStorage.setItem('lux_sidebar_open', String(this.sidebarExpandida));
+            } catch (e) {}
+        }
+    };
+}
+</script>
+
     <div
-        x-data="{ menuAbierto: false }"
+        x-data="appLayout()"
         class="app"
+        :class="{ 'sidebar-collapsed': !sidebarExpandida }"
     >
 
-        <!-- Barra superior -->
-        <header class="app-header">
-
-            <button
-                type="button"
-                class="menu-button"
-                @click="menuAbierto = true"
-                aria-label="Abrir menú"
-            >
-                ☰
-            </button>
-
-            <div class="app-brand">
-                LuxStore
-            </div>
-
-            <div
-                class="user-menu"
-                x-data="{ abierto: false }"
-            >
-                <button
-                    type="button"
-                    class="user-menu-button"
-                    @click="abierto = !abierto"
-                    @keydown.escape.window="abierto = false"
-                >
-                    <span class="user-name">{{ request.user.first_name|default:request.user.username|default:"Usuario" }}</span>
-
-                    <span class="user-avatar">
-                        {{ request.user.username|first|upper|default:"U" }}
-                    </span>
-
-                    <span
-                        class="user-chevron"
-                        :class="{ 'user-chevron-open': abierto }"
-                    >
-                        ▾
-                    </span>
-                </button>
-
-                <div
-                    x-show="abierto"
-                    x-transition
-                    @click.outside="abierto = false"
-                    class="user-dropdown"
-                    style="display: none;"
-                >
-                    <div class="user-dropdown-header">
-                        <strong>{{ request.user.first_name|default:request.user.username }}</strong>
-                        <span class="user-dropdown-role">
-                            {% if request.user.is_superuser or request.user.perfil.rol == "ADMIN" %}
-                                <span class="badge-role-admin">
-                                    <svg class="role-badge-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                                        <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path>
-                                    </svg>
-                                    Administrador
-                                </span>
-                            {% else %}
-                                <span class="badge-role-visita">
-                                    <svg class="role-badge-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                                        <rect x="2" y="3" width="20" height="14" rx="2"></rect>
-                                        <line x1="8" y1="21" x2="16" y2="21"></line>
-                                        <line x1="12" y1="17" x2="12" y2="21"></line>
-                                    </svg>
-                                    Visita (Caja)
-                                </span>
-                            {% endif %}
-                        </span>
-                    </div>
-
-                    <div class="user-dropdown-divider"></div>
-
-                    <a href="{% url 'logout' %}" class="user-dropdown-item user-dropdown-danger">
-                        <svg class="user-dropdown-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                            <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"></path>
-                            <polyline points="16 17 21 12 16 7"></polyline>
-                            <line x1="21" y1="12" x2="9" y2="12"></line>
-                        </svg>
-                        <span>Cerrar sesión</span>
-                    </a>
-                </div>
-            </div>
-
-        </header>
-
-
-        <!-- Fondo del menú -->
+        <!-- Fondo oscuro en móvil -->
         <div
-            x-show="menuAbierto"
+            x-show="menuMovil"
             x-transition.opacity
             class="menu-overlay"
-            @click="menuAbierto = false"
-            @keydown.escape.window="menuAbierto = false"
+            @click="menuMovil = false"
+            @keydown.escape.window="menuMovil = false"
             style="display: none;"
         ></div>
 
-
-        <!-- Menú lateral -->
+        <!-- Menú lateral fijo (colapsable en escritorio, deslizable en móvil) -->
         <aside
-            x-show="menuAbierto"
-            x-transition:enter="menu-enter"
-            x-transition:enter-start="menu-enter-start"
-            x-transition:enter-end="menu-enter-end"
-            x-transition:leave="menu-leave"
-            x-transition:leave-start="menu-leave-start"
-            x-transition:leave-end="menu-leave-end"
             class="side-menu"
-            style="display: none;"
+            :class="{ 'mobile-open': menuMovil }"
         >
 
             <div class="side-menu-header">
-                <div>
-                    <strong>LuxStore</strong>
-                    <small>by TheLuxCodes</small>
+                <div class="side-menu-brand-wrap">
+                    <span class="side-brand-badge">LXS</span>
+                    <div class="side-menu-brand-text">
+                        <strong>LuxStore</strong>
+                        <small>by TheLuxCodes</small>
+                    </div>
                 </div>
 
+                <!-- Botón expandir/contraer en escritorio -->
                 <button
+                    type="button"
+                    class="sidebar-toggle-btn"
+                    @click="toggleSidebar()"
+                    :title="sidebarExpandida ? 'Contraer barra lateral' : 'Expandir barra lateral'"
+                    aria-label="Alternar barra lateral"
+                >
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" :class="{ 'rotated-180': !sidebarExpandida }">
+                        <polyline points="15 18 9 12 15 6"></polyline>
+                    </svg>
+                </button>
+
+                <!-- Botón cerrar en móvil -->
+                <button
+                    type="button"
                     class="menu-close"
-                    @click="menuAbierto = false"
+                    @click="menuMovil = false"
+                    aria-label="Cerrar menú"
                 >
                     ×
                 </button>
@@ -161,60 +111,119 @@
                 <!-- DISPONIBLE PARA TODOS (VISITA Y ADMIN) -->
                 <a
                     href="{% url 'ventas:pos' %}"
-                    class="sidebar-link"
+                    class="sidebar-link {% if request.resolver_match.view_name == 'ventas:pos' %}active{% endif %}"
+                    title="Venta (POS)"
                 >
-                    Venta (POS)
+                    <svg class="sidebar-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <circle cx="9" cy="21" r="1"></circle>
+                        <circle cx="20" cy="21" r="1"></circle>
+                        <path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6"></path>
+                    </svg>
+                    <span class="sidebar-link-text">Venta (POS)</span>
                 </a>
 
                 <a
                     href="{% url 'ventas:corte_diario' %}"
-                    class="sidebar-link"
+                    class="sidebar-link {% if request.resolver_match.view_name == 'ventas:corte_diario' %}active{% endif %}"
+                    title="Corte diario"
                 >
-                    Corte diario
+                    <svg class="sidebar-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <rect x="2" y="4" width="20" height="16" rx="2"></rect>
+                        <line x1="2" y1="10" x2="22" y2="10"></line>
+                    </svg>
+                    <span class="sidebar-link-text">Corte diario</span>
                 </a>
 
                 <!-- EXCLUSIVO PARA ADMINISTRADOR -->
                 {% if request.user.is_superuser or request.user.perfil.rol == "ADMIN" %}
                     <a
                         href="{% url 'productos:lista' %}"
-                        class="sidebar-link"
+                        class="sidebar-link {% if request.resolver_match.view_name == 'productos:lista' or request.resolver_match.view_name == 'productos:crear' or request.resolver_match.view_name == 'productos:editar' %}active{% endif %}"
+                        title="Productos"
                     >
-                        Productos
+                        <svg class="sidebar-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"></path>
+                            <polyline points="3.27 6.96 12 12.01 20.73 6.96"></polyline>
+                            <line x1="12" y1="22.08" x2="12" y2="12"></line>
+                        </svg>
+                        <span class="sidebar-link-text">Productos</span>
+                    </a>
+
+                    <a
+                        href="{% url 'productos:categorias' %}"
+                        class="sidebar-link {% if request.resolver_match.view_name == 'productos:categorias' %}active{% endif %}"
+                        title="Categorías"
+                    >
+                        <svg class="sidebar-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z"></path>
+                            <line x1="7" y1="7" x2="7.01" y2="7"></line>
+                        </svg>
+                        <span class="sidebar-link-text">Categorías</span>
                     </a>
 
                     <a
                         href="{% url 'productos:inventario' %}"
-                        class="sidebar-link"
+                        class="sidebar-link {% if request.resolver_match.view_name == 'productos:inventario' %}active{% endif %}"
+                        title="Inventario"
                     >
-                        Inventario
+                        <svg class="sidebar-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"></path>
+                            <rect x="8" y="2" width="8" height="4" rx="1" ry="1"></rect>
+                            <line x1="8" y1="11" x2="16" y2="11"></line>
+                            <line x1="8" y1="15" x2="13" y2="15"></line>
+                        </svg>
+                        <span class="sidebar-link-text">Inventario</span>
                     </a>
 
                     <a
                         href="{% url 'fiadores:lista' %}"
-                        class="sidebar-link"
+                        class="sidebar-link {% if request.resolver_match.app_name == 'fiadores' %}active{% endif %}"
+                        title="Fiadores"
                     >
-                        Fiadores
+                        <svg class="sidebar-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path>
+                            <circle cx="9" cy="7" r="4"></circle>
+                            <path d="M23 21v-2a4 4 0 0 0-3-3.87"></path>
+                            <path d="M16 3.13a4 4 0 0 1 0 7.75"></path>
+                        </svg>
+                        <span class="sidebar-link-text">Fiadores</span>
                     </a>
 
                     <a
                         href="{% url 'ventas:historial' %}"
-                        class="sidebar-link"
+                        class="sidebar-link {% if request.resolver_match.view_name == 'ventas:historial' %}active{% endif %}"
+                        title="Historial de ventas"
                     >
-                        Historial de ventas
+                        <svg class="sidebar-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
+                            <polyline points="14 2 14 8 20 8"></polyline>
+                            <line x1="16" y1="13" x2="8" y2="13"></line>
+                            <line x1="16" y1="17" x2="8" y2="17"></line>
+                        </svg>
+                        <span class="sidebar-link-text">Historial de ventas</span>
                     </a>
 
                     <a
                         href="{% url 'usuarios:lista' %}"
-                        class="sidebar-link"
+                        class="sidebar-link {% if request.resolver_match.app_name == 'usuarios' %}active{% endif %}"
+                        title="Usuarios"
                     >
-                        Usuarios
+                        <svg class="sidebar-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path>
+                        </svg>
+                        <span class="sidebar-link-text">Usuarios</span>
                     </a>
 
                     <a
                         href="{% url 'configuracion:index' %}"
-                        class="sidebar-link"
+                        class="sidebar-link {% if request.resolver_match.app_name == 'configuracion' %}active{% endif %}"
+                        title="Configuración"
                     >
-                        Configuración
+                        <svg class="sidebar-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <circle cx="12" cy="12" r="3"></circle>
+                            <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
+                        </svg>
+                        <span class="sidebar-link-text">Configuración</span>
                     </a>
                 {% endif %}
 
@@ -223,24 +232,117 @@
         </aside>
 
 
-        <!-- Contenido -->
-        <main class="app-content">
+        <!-- Área principal (Barra superior + Contenido) -->
+        <div class="app-main-wrap">
 
-            {% if messages %}
-                <div class="lux-app-messages">
-                    {% for message in messages %}
-                        <div class="alert {% if message.tags == 'error' %}alert-danger{% else %}alert-{{ message.tags }}{% endif %} alert-dismissible fade show lux-alert" role="alert">
-                            {{ message }}
-                            <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
-                        </div>
-                    {% endfor %}
+            <header class="app-header">
+
+                <button
+                    type="button"
+                    class="menu-button"
+                    @click="menuMovil = true"
+                    aria-label="Abrir menú"
+                >
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="width: 20px; height: 20px;">
+                        <line x1="3" y1="12" x2="21" y2="12"></line>
+                        <line x1="3" y1="6" x2="21" y2="6"></line>
+                        <line x1="3" y1="18" x2="21" y2="18"></line>
+                    </svg>
+                </button>
+
+                <div class="app-brand">
+                    LuxStore
                 </div>
-            {% endif %}
 
-            {% block content %}
-            {% endblock %}
+                <div
+                    class="user-menu"
+                    x-data="{ abierto: false }"
+                >
+                    <button
+                        type="button"
+                        class="user-menu-button"
+                        @click="abierto = !abierto"
+                        @keydown.escape.window="abierto = false"
+                    >
+                        <span class="user-name">{{ request.user.first_name|default:request.user.username|default:"Usuario" }}</span>
 
-        </main>
+                        <span class="user-avatar">
+                            {{ request.user.username|first|upper|default:"U" }}
+                        </span>
+
+                        <span
+                            class="user-chevron"
+                            :class="{ 'user-chevron-open': abierto }"
+                        >
+                            ▾
+                        </span>
+                    </button>
+
+                    <div
+                        x-show="abierto"
+                        x-transition
+                        @click.outside="abierto = false"
+                        class="user-dropdown"
+                        style="display: none;"
+                    >
+                        <div class="user-dropdown-header">
+                            <strong>{{ request.user.first_name|default:request.user.username }}</strong>
+                            <span class="user-dropdown-role">
+                                {% if request.user.is_superuser or request.user.perfil.rol == "ADMIN" %}
+                                    <span class="badge-role-admin">
+                                        <svg class="role-badge-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                            <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path>
+                                        </svg>
+                                        Administrador
+                                    </span>
+                                {% else %}
+                                    <span class="badge-role-visita">
+                                        <svg class="role-badge-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                            <rect x="2" y="3" width="20" height="14" rx="2"></rect>
+                                            <line x1="8" y1="21" x2="16" y2="21"></line>
+                                            <line x1="12" y1="17" x2="12" y2="21"></line>
+                                        </svg>
+                                        Visita (Caja)
+                                    </span>
+                                {% endif %}
+                            </span>
+                        </div>
+
+                        <div class="user-dropdown-divider"></div>
+
+                        <a href="{% url 'logout' %}" class="user-dropdown-item user-dropdown-danger">
+                            <svg class="user-dropdown-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"></path>
+                                <polyline points="16 17 21 12 16 7"></polyline>
+                                <line x1="21" y1="12" x2="9" y2="12"></line>
+                            </svg>
+                            <span>Cerrar sesión</span>
+                        </a>
+                    </div>
+                </div>
+
+            </header>
+
+            <!-- Contenido -->
+            <main class="app-content">
+
+                {% if messages %}
+                    <div class="lux-app-messages">
+                        {% for message in messages %}
+                            <div class="alert {% if message.tags == 'error' %}alert-danger{% else %}alert-{{ message.tags }}{% endif %} alert-dismissible fade show lux-alert" role="alert">
+                                {{ message }}
+                                <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+                            </div>
+                        {% endfor %}
+                    </div>
+                {% endif %}
+
+                {% block content %}
+                {% endblock %}
+
+            </main>
+
+        </div>
 
     </div>
 

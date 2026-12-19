@@ -1,5 +1,27 @@
 from django.db import models
 
+
+class Categoria(models.Model):
+    nombre = models.CharField(
+        max_length=80,
+        unique=True,
+        verbose_name="Nombre",
+    )
+    activo = models.BooleanField(
+        default=True,
+        verbose_name="Activa",
+    )
+    creado_en = models.DateTimeField(auto_now_add=True)
+
+    def __str__(self):
+        return self.nombre
+
+    class Meta:
+        verbose_name = "Categoría"
+        verbose_name_plural = "Categorías"
+        ordering = ["nombre"]
+
+
 class Producto(models.Model):
     codigo_barras = models.CharField(
         max_length=50,
@@ -12,6 +34,15 @@ class Producto(models.Model):
     nombre = models.CharField(
         max_length=150,
         verbose_name="Nombre",
+    )
+
+    categoria = models.ForeignKey(
+        Categoria,
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="productos",
+        verbose_name="Categoría",
     )
 
     precio_compra = models.PositiveIntegerField(
